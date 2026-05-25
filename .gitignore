@@ -1,0 +1,36 @@
+# Node dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Staging build assets
+dist/
+build/
+.vite/
+
+# Database files
+*.sqlite
+*.sqlite-journal
+
+# Environment credentials
+.env
+.env.local
+.env.production
+.env.development
+.env.staging
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE caches
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

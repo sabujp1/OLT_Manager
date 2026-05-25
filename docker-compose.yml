@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: olt-manager-db
+    environment:
+      POSTGRES_DB: olt_manager
+      POSTGRES_USER: pguser
+      POSTGRES_PASSWORD: pgsecurepassword
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pguser -d olt_manager"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: olt-manager-redis
+    volumes:
+      - redisdata:/data
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: olt-manager-backend
+    environment:
+      PORT: 5000
+      POLLING_INTERVAL: 60
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: pguser
+      DB_PASSWORD: pgsecurepassword
+      DB_NAME: olt_manager
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: super_secret_jwt_key_for_olt_manager_pro_2026
+      ENCRYPTION_KEY: 64_char_hex_key_for_encrypt_development_only_1234567890abcdef1234
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: always
+
+  frontend:
+    build: ./frontend
+    container_name: olt-manager-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: always
+
+volumes:
+  pgdata:
+  redisdata:

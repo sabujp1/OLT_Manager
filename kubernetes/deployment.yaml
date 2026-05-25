@@ -1,0 +1,189 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: olt-manager
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pg-pvc
+  namespace: olt-manager
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: olt-manager
+data:
+  POLLING_INTERVAL: "60"
+  DB_PORT: "5432"
+  DB_NAME: "olt_manager"
+  REDIS_PORT: "6379"
+  JWT_SECRET: "super_secret_jwt_key_for_olt_manager_pro_2026"
+  ENCRYPTION_KEY: "64_char_hex_key_for_encrypt_development_only_1234567890abcdef1234"
+---
+# PostgreSQL Service & Deployment
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: olt-manager
+spec:
+  ports:
+    - port: 5432
+  selector:
+    app: db
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+  namespace: olt-manager
+spec:
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:15-alpine
+          env:
+            - name: POSTGRES_DB
+              value: olt_manager
+            - name: POSTGRES_USER
+              value: pguser
+            - name: POSTGRES_PASSWORD
+              value: pgsecurepassword
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - name: pg-storage
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: pg-storage
+          persistentVolumeClaim:
+            claimName: pg-pvc
+---
+# Redis Service & Deployment
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: olt-manager
+spec:
+  ports:
+    - port: 6379
+  selector:
+    app: redis
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: olt-manager
+spec:
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+            - containerPort: 6379
+---
+# Backend API Service & Deployment
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: olt-manager
+spec:
+  ports:
+    - port: 5000
+  selector:
+    app: backend
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: olt-manager
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: api
+          image: olt-manager-backend:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: DB_HOST
+              value: db
+            - name: DB_USER
+              value: pguser
+            - name: DB_PASSWORD
+              value: pgsecurepassword
+            - name: REDIS_HOST
+              value: redis
+          ports:
+            - containerPort: 5000
+---
+# Frontend Web Service & Deployment
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: olt-manager
+spec:
+  type: LoadBalancer
+  ports:
+    - port: 80
+      targetPort: 80
+  selector:
+    app: frontend
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: olt-manager
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: web
+          image: olt-manager-frontend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
